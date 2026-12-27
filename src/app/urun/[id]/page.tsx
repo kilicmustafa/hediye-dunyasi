@@ -1,37 +1,40 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import { getProducts, Product, CartItem } from '@/lib/store';
 
 export default function UrunDetay() {
   const params = useParams();
+  const router = useRouter();
   const id = params.id as string;
-  const [product, setProduct] = useState<any>(null);
-  const [name, setName] = useState('');
-  const [message, setMessage] = useState('');
+  const [product, setProduct] = useState<Product | null>(null);
+  const [qty, setQty] = useState(1);
+  const [customName, setCustomName] = useState('');
+  const [customMessage, setCustomMessage] = useState('');
+  const [added, setAdded] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem('hediye-products');
-    const products = saved ? JSON.parse(saved) : [];
-    const found = products.find((p: any) => p.id === id) || {
-      id: '1',
-      name: 'Örnek Ürün',
-      price: 249,
-      image: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=800&q=80',
-      description: 'Kişiye özel tasarım.',
-      personalized: true,
-    };
-    setProduct(found);
+    const products = getProducts();
+    const found = products.find((p) => p.id === id);
+    setProduct(found || null);
   }, [id]);
 
   const addToCart = () => {
-    const cart = JSON.parse(localStorage.getItem('hediye-cart') || '[]');
-    cart.push({ ...product, customName: name, customMessage: message, qty: 1 });
+    if (!product) return;
+    const cart: CartItem[] = JSON.parse(localStorage.getItem('hediye-cart') || '[]');
+    const existing = cart.findIndex((i) => i.id === product.id && i.customName === customName);
+    if (existing >= 0) {
+      cart[existing].qty += qty;
+    } else {
+      cart.push({ ...product, qty, customName, customMessage });
+    }
     localStorage.setItem('hediye-cart', JSON.stringify(cart));
-    alert('Sepete eklendi');
+    setAdded(true);
+    setTimeout(() => setAdded(false), 2000);
   };
 
-  if (!product) return <div>Yükleniyor...</div>;
+  if (!product) return <div className="py-20 text-center text-neutral-500">Ürün bulunamadı</div>;
 
   return (
     <div className="grid md:grid-cols-2 gap-12">
@@ -39,39 +42,35 @@ export default function UrunDetay() {
         <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
       </div>
       <div>
+        <p className="text-sm text-accent mb-2">{product.category}</p>
         <h1 className="text-3xl font-light">{product.name}</h1>
-        <p className="text-2xl mt-2">{product.price} TL</p>
+        <p className="text-2xl mt-3">{product.price} TL</p>
         <p className="mt-6 text-neutral-600 leading-relaxed">{product.description}</p>
+        <p className="mt-4 text-sm text-neutral-500">Stok: {product.stock} adet</p>
 
         {product.personalized && (
           <div className="mt-8 space-y-4">
             <div>
               <label className="text-sm text-neutral-500">İsim / Metin</label>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full mt-1 px-4 py-3 bg-white border border-beige rounded-xl outline-none focus:border-accent"
-                placeholder="Örn: Ayşe"
-              />
+              <input value={customName} onChange={(e) => setCustomName(e.target.value)} className="w-full mt-1 px-4 py-3 bg-white border border-beige rounded-xl" placeholder="Örn: Ayşe" />
             </div>
             <div>
-              <label className="text-sm text-neutral-500">Kısa Mesaj (opsiyonel)</label>
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="w-full mt-1 px-4 py-3 bg-white border border-beige rounded-xl outline-none focus:border-accent h-24"
-                placeholder="Kaligrafi için not..."
-              />
+              <label className="text-sm text-neutral-500">Kısa Mesaj</label>
+              <textarea value={customMessage} onChange={(e) => setCustomMessage(e.target.value)} className="w-full mt-1 px-4 py-3 bg-white border border-beige rounded-xl h-24" placeholder="Kaligrafi için not..." />
             </div>
           </div>
         )}
 
-        <button
-          onClick={addToCart}
-          className="mt-8 w-full py-4 bg-dark text-cream rounded-full hover:bg-neutral-800 transition"
-        >
-          Sepete Ekle
-        </button>
+        <div className="flex items-center gap-4 mt-8">
+          <div className="flex items-center border border-beige rounded-xl">
+            <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} className="px-4 py-3">−</button>
+            <span className="px-3">{qty}</span>
+            <button type="button" onClick={() => setQty(Math.min(product.stock, qty + 1))} className="px-4 py-3">+</button>
+          </div>
+          <button onClick={addToCart} className="flex-1 py-4 bg-dark text-cream rounded-full hover:bg-neutral-800 transition">
+            {added ? 'Eklendi ✓' : 'Sepete Ekle'}
+          </button>
+        </div>
       </div>
     </div>
   );
